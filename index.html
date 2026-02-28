@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Колесо фортуны · Telegram Mini App</title>
+    <!-- Google Fonts для лёгкости и красоты -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(145deg, #f9faff 0%, #f0f3fd 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .app {
+            max-width: 1200px;
+            width: 100%;
+            background: rgba(255,255,255,0.6);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 48px 48px 32px 32px;
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.25), inset 0 0 0 1px rgba(255,255,255,0.7);
+            padding: 24px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #1e293b;
+            text-align: center;
+            margin-bottom: 20px;
+            letter-spacing: -0.02em;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        /* Контейнер колеса со стрелкой */
+        .wheel-wrapper {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            margin: 20px 0 30px;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: min(70vw, 400px);
+            height: min(70vw, 400px);
+        }
+
+        canvas#wheelCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            border-radius: 50%;
+            box-shadow: 0 20px 30px -10px rgba(0,0,0,0.3), 0 0 0 2px rgba(255,255,255,0.5);
+            transition: box-shadow 0.2s;
+        }
+
+        .pointer {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 40px solid #d32f2f;
+            filter: drop-shadow(0 8px 6px rgba(0,0,0,0.2));
+            z-index: 5;
+        }
+        .pointer::after {
+            content: '';
+            position: absolute;
+            top: -48px;
+            left: -8px;
+            width: 16px;
+            height: 16px;
+            background: #ffd700;
+            border-radius: 50%;
+            box-shadow: 0 0 0 2px white;
+        }
+
+        /* Информационные панели */
+        .stats-panel {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-around;
+            background: rgba(255,255,255,0.5);
+            backdrop-filter: blur(4px);
+            border-radius: 60px;
+            padding: 16px 20px;
+            margin: 20px 0 28px;
+            gap: 16px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            font-size: 1rem;
+            color: #1e293b;
+            background: white;
+            padding: 8px 18px;
+            border-radius: 40px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .stat-label {
+            font-weight: 500;
+            opacity: 0.7;
+        }
+        .stat-value {
+            font-weight: 700;
+            font-size: 1.3rem;
+            color: #0f172a;
+        }
+        #commissionDisplay { color: #b45309; }
+        #bankDisplay { color: #065f46; }
+        #winnerDisplay { font-weight: 600; color: #7e22ce; }
+
+        /* Сетка игроков */
+        .players-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px;
+            margin: 24px 0;
+        }
+
+        .player-card {
+            background: white;
+            border-radius: 28px;
+            padding: 16px 12px 14px;
+            box-shadow: 0 10px 20px -8px rgba(0,0,0,0.2);
+            transition: transform 0.15s, box-shadow 0.15s;
+            border: 1px solid rgba(255,255,255,0.6);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .player-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 20px 25px -10px rgba(0,0,0,0.25);
+        }
+
+        .color-badge {
+            width: 50px;
+            height: 50px;
+            border-radius: 30px;
+            margin-bottom: 10px;
+            border: 3px solid white;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+        .player-name {
+            font-weight: 600;
+            font-size: 1.2rem;
+            margin-bottom: 10px;
+            color: #1e293b;
+        }
+
+        .player-input {
+            width: 100%;
+            padding: 12px 10px;
+            border: 2px solid #e2e8f0;
+            border-radius: 40px;
+            font-size: 1rem;
+            font-weight: 600;
+            text-align: center;
+            outline: none;
+            transition: 0.15s;
+            background: #f8fafc;
+        }
+        .player-input:focus {
+            border-color: #6366f1;
+            background: white;
+            box-shadow: 0 0 0 3px rgba(99,102,241,0.2);
+        }
+        .player-input.error {
+            border-color: #dc2626;
+            background: #fef2f2;
+        }
+
+        /* Кнопки */
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 14px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            border: none;
+            background: white;
+            padding: 16px 28px;
+            border-radius: 50px;
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: #1e293b;
+            cursor: pointer;
+            box-shadow: 0 8px 18px -6px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.02);
+            transition: 0.1s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 1 auto;
+            min-width: 140px;
+        }
+
+        .btn-spin {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            box-shadow: 0 12px 24px -8px #6366f1;
+        }
+        .btn-spin:active { transform: scale(0.96); opacity: 0.9; }
+        .btn-spin:disabled {
+            opacity: 0.5;
+            pointer-events: none;
+            filter: grayscale(0.6);
+        }
+
+        .btn-secondary {
+            background: #eef2ff;
+            color: #4338ca;
+        }
+        .btn-secondary:active { background: #dbeafe; transform: scale(0.97); }
+
+        /* Пульсация для кнопки во время вращения (имитация активности) */
+        .pulsing {
+            animation: pulse 1.2s infinite;
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(99,102,241,0.7); }
+            70% { box-shadow: 0 0 0 12px rgba(99,102,241,0); }
+            100% { box-shadow: 0 0 0 0 rgba(99,102,241,0); }
+        }
+
+        /* Адаптивность */
+        @media (max-width: 640px) {
+            .app { padding: 16px; border-radius: 32px; }
+            h1 { font-size: 1.8rem; }
+            .stats-panel { flex-direction: column; align-items: stretch; gap: 8px; }
+            .stat-item { justify-content: space-between; }
+            .btn { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <h1>🎡 КОЛЕСО ФОРТУНЫ</h1>
+
+        <!-- Колесо + стрелка -->
+        <div class="wheel-wrapper">
+            <div class="wheel-container">
+                <canvas id="wheelCanvas" width="500" height="500"></canvas>
+                <div class="pointer"></div>
+            </div>
+        </div>
+
+        <!-- Статистика: банк, комиссия, победитель -->
+        <div class="stats-panel">
+            <div class="stat-item"><span class="stat-label">💰 Банк</span> <span class="stat-value" id="bankDisplay">0</span></div>
+            <div class="stat-item"><span class="stat-label">🏠 Комиссия дома</span> <span class="stat-value" id="commissionDisplay">0</span></div>
+            <div class="stat-item"><span class="stat-label">🏆 Победитель</span> <span class="stat-value" id="winnerDisplay">—</span></div>
+        </div>
+
+        <!-- Контейнер для карточек игроков (заполняется динамически) -->
+        <div id="playersGrid" class="players-grid"></div>
+
+        <!-- Кнопки управления -->
+        <div class="actions">
+            <button class="btn btn-spin" id="spinButton">🎲 Играть</button>
+            <button class="btn btn-secondary" id="newRoundButton">🔄 Новый раунд</button>
+            <button class="btn btn-secondary" id="resetBetsButton">✖️ Сброс ставок</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // ---------- НАСТРОЙКИ (легко менять) ----------
+            const PLAYERS = [
+                { name: 'Алиса', color: '#FF6B6B' },   // красный
+                { name: 'Боб', color: '#4ECDC4' },     // бирюзовый
+                { name: 'Чарли', color: '#FFD166' },   // жёлтый
+                { name: 'Диана', color: '#6C5B7B' },   // фиолетовый
+                { name: 'Ева', color: '#F08A5D' },     // оранжевый
+                { name: 'Фрэнк', color: '#B83B5E' }    // тёмно-розовый
+            ];
+            const COMMISSION_PERCENT = 0.01;           // 1% комиссии с каждой ставки (округляется вниз)
+            const SPIN_DURATION = 2800;                 // мс, длительность вращения
+            const EXTRA_SPINS = 6;                       // число полных оборотов перед остановкой
+
+            // ---------- Глобальное состояние ----------
+            const players = PLAYERS.map(p => ({ ...p })); // копия
+            const betInputs = [];                          // ссылки на input-поля
+            let currentBets = new Array(players.length).fill(0);  // числовые значения ставок
+            let currentBank = 0;                            // суммарный банк (после вычета комиссии)
+            let currentRoundCommission = 0;                  // комиссия этого раунда (ещё не добавлена в общую)
+            let totalCommission = 0;                         // накопленная комиссия дома (за всё время)
+            let lastWinner = { name: '—', amount: 0 };       // последний победитель
+            let winnerIndex = -1;                             // индекс для подсветки сектора (-1 = нет)
+
+            // Канвас и анимация
+            const canvas = document.getElementById('wheelCanvas');
+            const ctx = canvas.getContext('2d');
+            const wheelSize = 500;                            // 500x500
+            canvas.width = wheelSize;
+            canvas.height = wheelSize;
+
+            // Переменные анимации
+            let spinAnimationId = null;
+            let spinStartTime = null;
+            let spinStartAngle = 0;
+            let spinEndAngle = 0;
+            let spinDuration = SPIN_DURATION;
+            let spinActive = false;
+
+            // DOM-элементы
+            const spinBtn = document.getElementById('spinButton');
+            const newRoundBtn = document.getElementById('newRoundButton');
+            const resetBetsBtn = document.getElementById('resetBetsButton');
+            const bankDisplay = document.getElementById('bankDisplay');
+            const commissionDisplay = document.getElementById('commissionDisplay');
+            const winnerDisplay = document.getElementById('winnerDisplay');
+            const playersGrid = document.getElementById('playersGrid');
+
+            // ---------- Инициализация интерфейса ----------
+            function renderPlayerCards() {
+                playersGrid.innerHTML = '';
+                players.forEach((player, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'player-card';
+
+                    const badge = document.createElement('div');
+                    badge.className = 'color-badge';
+                    badge.style.backgroundColor = player.color;
+
+                    const nameSpan = document.createElement('div');
+                    nameSpan.className = 'player-name';
+                    nameSpan.textContent = player.name;
+
+                    const input = document.createElement('input');
+                    input.type = 'number';
+                    input.min = '1';
+                    input.step = '1';
+                    input.value = '';
+                    input.placeholder = '0';
+                    input.className = 'player-input';
+                    input.dataset.index = idx;
+
+                    // При изменении поля обновляем ставку и пересчитываем банк
+                    input.addEventListener('input', function(e) {
+                        validateAndUpdateBet(idx, e.target.value);
+                    });
+
+                    card.appendChild(badge);
+                    card.appendChild(nameSpan);
+                    card.appendChild(input);
+                    playersGrid.appendChild(card);
+
+                    betInputs[idx] = input;
+                });
+            }
+
+            // Валидация одного поля и обновление ставки
+            function validateAndUpdateBet(index, value) {
+                const input = betInputs[index];
+                let num = parseInt(value, 10);
+                // Если пусто, не число, меньше 1 — считаем ставку 0 и подсвечиваем ошибку (но не блокируем, просто 0)
+                if (isNaN(num) || num < 1) {
+                    num = 0;
+                    input.classList.add('error');
+                } else {
+                    input.classList.remove('error');
+                }
+                currentBets[index] = num;
+                // Пересчитать банк и комиссию раунда
+                recalcBankAndCommission();
+                updateStatsUI();
+                drawWheel(); // перерисовать колесо (без подсветки, либо с сохранённым winnerIndex)
+            }
+
+            // Пересчёт банка (сумма ставок - комиссия) и комиссии раунда
+            function recalcBankAndCommission() {
+                let totalBets = 0;
+                let totalCommissionThisRound = 0;
+                for (let i = 0; i < players.length; i++) {
+                    const bet = currentBets[i];
+                    if (bet > 0) {
+                        totalBets += bet;
+                        // комиссия 1% от ставки, округлённая вниз
+                        const commission = Math.floor(bet * COMMISSION_PERCENT);
+                        totalCommissionThisRound += commission;
+                    }
+                }
+                currentRoundCommission = totalCommissionThisRound;
+                currentBank = totalBets - currentRoundCommission; // банк после вычета комиссии
+                if (currentBank < 0) currentBank = 0; // на всякий случай
+            }
+
+            // Обновление текста банка, комиссии, победителя
+            function updateStatsUI() {
+                bankDisplay.textContent = currentBank;
+                commissionDisplay.textContent = totalCommission;
+                winnerDisplay.textContent = lastWinner.amount > 0 
+                    ? `${lastWinner.name} (${lastWinner.amount})` 
+                    : '—';
+            }
+
+            // ---------- Отрисовка колеса (canvas) ----------
+            function drawWheel() {
+                const count = players.length;
+                if (count === 0) return;
+                const angleStep = (Math.PI * 2) / count;
+                const radius = wheelSize * 0.4; // 200px
+                const centerX = wheelSize / 2;
+                const centerY = wheelSize / 2;
+
+                ctx.clearRect(0, 0, wheelSize, wheelSize);
+
+                // Рисуем сектора
+                for (let i = 0; i < count; i++) {
+                    const startAngle = i * angleStep + (spinActive ? spinStartAngle : 0); // во время анимации угол меняется
+                    const endAngle = (i + 1) * angleStep + (spinActive ? spinStartAngle : 0);
+
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY);
+                    ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                    ctx.closePath();
+                    ctx.fillStyle = players[i].color;
+                    ctx.fill();
+
+                    // Обводка для разделения
+                    ctx.strokeStyle = '#fff';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(centerX, centerY);
+                    ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                    ctx.lineTo(centerX, centerY);
+                    ctx.stroke();
+
+                    // Если это сектор победителя (после остановки) — добавим внешнее свечение
+                    if (i === winnerIndex && !spinActive) {
+                        ctx.save();
+                        ctx.shadowColor = '#fbbf24';
+                        ctx.shadowBlur = 20;
+                        ctx.strokeStyle = '#f59e0b';
+                        ctx.lineWidth = 6;
+                        ctx.beginPath();
+                        ctx.moveTo(centerX, centerY);
+                        ctx.arc(centerX, centerY, radius + 2, startAngle, endAngle);
+                        ctx.lineTo(centerX, centerY);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                }
+
+                // Рисуем подписи (имена) снаружи колеса (горизонтально, без поворота)
+                ctx.font = 'bold 14px Inter, sans-serif';
+                ctx.fillStyle = '#1e293b';
+                ctx.shadowColor = 'white';
+                ctx.shadowBlur = 4;
+                ctx.shadowOffsetX = 1;
+                ctx.shadowOffsetY = 1;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                for (let i = 0; i < count; i++) {
+                    const midAngle = i * angleStep + angleStep / 2 + (spinActive ? spinStartAngle : 0);
+                    const textX = centerX + Math.cos(midAngle) * (radius + 28);
+                    const textY = centerY + Math.sin(midAngle) * (radius + 28);
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillText(players[i].name, textX, textY);
+                }
+                ctx.shadowBlur = 0; // сброс тени
+
+                // Рисуем центральный круг (ступица)
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, 24, 0, 2 * Math.PI);
+                ctx.fillStyle = '#f1f5f9';
+                ctx.shadowBlur = 12;
+                ctx.shadowColor = '#aaa';
+                ctx.fill();
+                ctx.strokeStyle = '#cbd5e1';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            }
+
+            // ---------- Логика анимации вращения ----------
+            function startSpin() {
+                if (spinActive) return;
+
+                // Проверка ставок: хотя бы одна ставка > 0, и все поля без ошибок (числа)
+                let hasAnyBet = false;
+                for (let i = 0; i < players.length; i++) {
+                    const val = currentBets[i];
+                    if (val > 0) hasAnyBet = true;
+                    // дополнительно проверяем, что input не в красном состоянии (не ошибочный)
+                    if (betInputs[i].classList.contains('error')) {
+                        alert(`Исправьте ставку для игрока ${players[i].name} (должна быть целым числом ≥ 1)`);
+                        return;
+                    }
+                }
+                if (!hasAnyBet) {
+                    alert('Сделайте хотя бы одну ставку (≥1)');
+                    return;
+                }
+
+                // Фиксируем банк и комиссию перед вращением (они уже в currentBank, currentRoundCommission)
+                // Но если банк получился 0 (все комиссии съели ставки) — предупредим
+                if (currentBank <= 0) {
+                    alert('Банк после вычета комиссии равен 0. Измените ставки.');
+                    return;
+                }
+
+                // Случайный индекс победителя (честный, равновероятный)
+                const winningSector = Math.floor(Math.random() * players.length);
+
+                // Вычисляем целевой угол (в радианах), чтобы сектор winningSector оказался под стрелкой (верх)
+                // Стрелка вверх соответствует углу -PI/2 в радианах.
+                // Середина сектора i: offset = (i + 0.5) * angleStep
+                // Уравнение: offset + targetRotation ≡ -PI/2 (mod 2PI)
+                // => targetRotation = -PI/2 - (i + 0.5)*angleStep   (приводим к [0,2PI))
+                const angleStepRad = (2 * Math.PI) / players.length;
+                let targetMod = (-Math.PI / 2 - (winningSector + 0.5) * angleStepRad) % (2 * Math.PI);
+                if (targetMod < 0) targetMod += 2 * Math.PI;
+
+                // Начальный угол (текущий) — храним в spinStartAngle (радианы)
+                spinStartAngle = spinActive ? spinStartAngle : 0; // если уже крутится, но мы блокируем, так что просто 0
+                // Конечный угол: делаем EXTRA_SPINS полных оборотов + доворот до targetMod с учётом начального
+                const rawDiff = (targetMod - (spinStartAngle % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+                spinEndAngle = spinStartAngle + EXTRA_SPINS * 2 * Math.PI + rawDiff;
+
+                // Запуск анимации
+                spinActive = true;
+                spinStartTime = performance.now();
+                spinBtn.disabled = true;
+                spinBtn.classList.add('pulsing');
+                winnerIndex = -1; // убираем подсветку на время вращения
+
+                // Функция анимации
+                function animateSpin(now) {
+                    const elapsed = now - spinStartTime;
+                    let progress = Math.min(elapsed / spinDuration, 1);
+                    // easing: easeOutCubic
+                    const eased = 1 - Math.pow(1 - progress, 3);
+                    spinStartAngle = spinStartAngle + (spinEndAngle - spinStartAngle) * eased;
+
+                    drawWheel(); // отрисовка с текущим углом
+
+                    if (progress < 1) {
+                        spinAnimationId = requestAnimationFrame(animateSpin);
+                    } else {
+                        // Анимация завершена
+                        spinActive = false;
+                        spinBtn.disabled = false;
+                        spinBtn.classList.remove('pulsing');
+
+                        // Устанавливаем точный конечный угол (чтобы не было погрешности)
+                        spinStartAngle = spinEndAngle; 
+                        // Определяем победителя по углу (на всякий случай используем winningSector, но пересчитаем для надёжности)
+                        const normalized = ((spinStartAngle % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+                        // Приводим к системе: (angle + PI/2 + angleStep/2) / angleStep
+                        const idx = Math.floor(((normalized + Math.PI/2 + angleStepRad/2) % (2*Math.PI)) / angleStepRad);
+                        const finalWinner = idx % players.length; // финальный индекс (0..N-1)
+
+                        // Обновляем комиссию (добавляем комиссию раунда в общую)
+                        totalCommission += currentRoundCommission;
+
+                        // Запоминаем победителя
+                        lastWinner = {
+                            name: players[finalWinner].name,
+                            amount: currentBank
+                        };
+                        winnerIndex = finalWinner;
+
+                        // Банк обнуляется (выплачен победителю), ставки остаются на местах
+                        // но для визуала банк становится 0, а комиссия увеличилась
+                        // Пересчитаем банк из текущих ставок? Нет, банк должен стать 0.
+                        // Однако поля не изменились, значит currentBets остались, но они уже "использованы".
+                        // По логике после игры банк должен сброситься в 0. Но мы не трогаем ставки,
+                        // чтобы игрок мог видеть, какие ставки были. При желании он нажмёт "Новый раунд".
+                        currentBank = 0;
+                        currentRoundCommission = 0;
+
+                        // Обновляем интерфейс
+                        updateStatsUI();
+                        drawWheel(); // перерисовать с подсветкой
+                        spinAnimationId = null;
+                    }
+                }
+
+                spinAnimationId = requestAnimationFrame(animateSpin);
+            }
+
+            // ---------- Сброс ставок (очистить все поля) ----------
+            function resetBets() {
+                for (let i = 0; i < betInputs.length; i++) {
+                    betInputs[i].value = '';
+                    currentBets[i] = 0;
+                    betInputs[i].classList.remove('error');
+                }
+                recalcBankAndCommission();
+                winnerIndex = -1;
+                lastWinner = { name: '—', amount: 0 };
+                updateStatsUI();
+                drawWheel();
+            }
+
+            // ---------- Новый раунд (очистить ставки, победителя) ----------
+            function newRound() {
+                resetBets(); // аналогично, но комиссия остаётся (totalCommission не сбрасываем)
+                // winner уже сброшен в resetBets
+            }
+
+            // ---------- Привязка событий ----------
+            spinBtn.addEventListener('click', startSpin);
+            newRoundBtn.addEventListener('click', newRound);
+            resetBetsBtn.addEventListener('click', resetBets);
+
+            // Запрещаем повторный запуск во время анимации (кнопка и так disabled)
+            // Также защищаем от запуска, если уже идёт анимация
+            // ---------- Инициализация ----------
+            renderPlayerCards();
+            recalcBankAndCommission(); // всё по нулям
+            updateStatsUI();
+            drawWheel(); // пустое колесо
+
+            // Делаем доступными некоторые настройки для лёгкой отладки (необязательно)
+            console.log('Приложение готово. Игроки:', players.length);
+        })();
+    </script>
+</body>
+</html>
